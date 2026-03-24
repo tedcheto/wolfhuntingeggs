@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Вълкът лови яйца — Електроника ИМ-02</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Russo+One&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a2e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+  }
+
+  .device {
+    width: 520px;
+    max-width: 98vw;
+    background: linear-gradient(145deg, #d4d0c8, #b8b4a8);
+    border-radius: 24px;
+    padding: 14px;
+    box-shadow:
+      0 0 0 3px #8a8578,
+      0 0 0 6px #6e6b60,
+      0 12px 40px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(255,255,255,0.4);
+    position: relative;
+  }
+
+  .device-header {
+    text-align: center;
+    padding: 4px 0 8px;
+  }
+
+  .device-header h1 {
+    font-family: 'Russo One', sans-serif;
+    font-size: 14px;
+    color: #8b0000;
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.15);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .screen-frame {
+    background: #2a2a2a;
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow:
+      inset 0 3px 8px rgba(0,0,0,0.6),
+      0 1px 0 rgba(255,255,255,0.2);
+  }
+
+  .screen {
+    background: #a8b860;
+    border-radius: 4px;
+    width: 100%;
+    aspect-ratio: 5 / 3;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.08);
+  }
+
+  .screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.025) 2px,
+      rgba(0,0,0,0.025) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  canvas { width: 100%; height: 100%; display: block; }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 6px 4px;
+  }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .btn {
+    width: 50px; height: 50px;
+    border-radius: 50%; border: none; cursor: pointer;
+    font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.08s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; touch-action: manipulation;
+  }
+  .btn:active { transform: scale(0.9); }
+
+  .btn-red {
+    background: radial-gradient(circle at 35% 35%, #e74c3c, #8b0000);
+    box-shadow: 0 3px 6px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,0.3);
+    color: white; font-size: 12px;
+  }
+  .btn-green {
+    background: radial-gradient(circle at 35% 35%, #27ae60, #145a2e);
+    box-shadow: 0 3px 6px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,0.3);
+    color: white;
+  }
+  .btn-label { font-family: 'Russo One', sans-serif; font-size: 9px; color: #555; }
+
+  .score-display { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .score-display .label { font-size: 7px; color: #666; font-family: 'Russo One', sans-serif; }
+  .score-display .value { font-size: 16px; color: #333; font-family: 'Press Start 2P', monospace; }
+
+  .dpad { position: relative; width: 100px; height: 100px; }
+  .dpad-btn { position: absolute; background: #333; border: none; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; }
+  .dpad-h { width: 100px; height: 34px; top: 33px; left: 0; border-radius: 6px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.3); }
+  .dpad-v { width: 34px; height: 100px; top: 0; left: 33px; border-radius: 6px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.3); }
+  .dpad-overlay { position: absolute; width: 34px; height: 34px; top: 33px; left: 33px;
+    background: #333; pointer-events: none; }
+  .dpad-zone { position: absolute; background: transparent; border: none; cursor: pointer; z-index: 2;
+    -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; }
+  .dpad-up { width: 34px; height: 33px; top: 0; left: 33px; }
+  .dpad-down { width: 34px; height: 33px; bottom: 0; left: 33px; }
+  .dpad-left { width: 33px; height: 34px; top: 33px; left: 0; }
+  .dpad-right { width: 33px; height: 34px; top: 33px; right: 0; }
+  .dpad-arrow { font-size: 12px; color: #888; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+
+  .device-footer { text-align: center; padding: 4px 0 0;
+    font-family: 'Russo One', sans-serif; font-size: 10px; color: #777; letter-spacing: 3px; }
+
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 50;
+    background: rgba(168, 184, 96, 0.95); }
+  .overlay.hidden { display: none; }
+  .overlay h2 { font-family: 'Press Start 2P', monospace; font-size: 11px;
+    color: #2a3010; margin-bottom: 14px; text-align: center; line-height: 1.8; }
+  .overlay p { font-family: 'Press Start 2P', monospace; font-size: 7px;
+    color: #3a4520; text-align: center; line-height: 2.2; max-width: 90%; }
+  .blink { animation: blink 1s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  @media (max-width: 520px) {
+    .device { border-radius: 14px; padding: 8px; }
+    .device-header h1 { font-size: 11px; }
+    .btn { width: 44px; height: 44px; }
+    .dpad { width: 88px; height: 88px; }
+    .dpad-h { width: 88px; height: 30px; top: 29px; }
+    .dpad-v { width: 30px; height: 88px; left: 29px; }
+    .dpad-overlay { width: 30px; height: 30px; top: 29px; left: 29px; }
+    .dpad-up { width: 30px; height: 29px; left: 29px; }
+    .dpad-down { width: 30px; height: 29px; left: 29px; }
+    .dpad-left { width: 29px; height: 30px; top: 29px; }
+    .dpad-right { width: 29px; height: 30px; top: 29px; }
+  }
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="device-header"><h1>Вълкът лови яйца</h1></div>
+  <div class="screen-frame">
+    <div class="screen">
+      <canvas id="game"></canvas>
+      <div class="overlay" id="startScreen">
+        <h2>🥚 ВЪЛКЪТ ЛОВИ ЯЙЦА 🥚</h2>
+        <p>← → Ляво / Дясно<br>↑ ↓ Горе / Долу<br><br>
+          Лови яйцата!<br>3 пропуснати = край<br><br>
+          <span class="blink">НАТИСНИ СТАРТ</span></p>
+      </div>
+      <div class="overlay hidden" id="gameOverScreen">
+        <h2>КРАЙ НА ИГРАТА!</h2>
+        <p>Резултат: <span id="finalScore">0</span><br><br>
+          <span class="blink">НАТИСНИ СТАРТ</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="ctrl-group">
+      <button class="btn btn-green" id="btnStart">▶</button>
+      <span class="btn-label">Старт</span>
+    </div>
+    <div class="score-display">
+      <span class="label">ТОЧКИ</span>
+      <span class="value" id="scoreDisplay">0</span>
+    </div>
+    <div class="dpad">
+      <div class="dpad-btn dpad-h"></div>
+      <div class="dpad-btn dpad-v"></div>
+      <div class="dpad-overlay"></div>
+      <button class="dpad-zone dpad-up" data-dir="up"><span class="dpad-arrow">▲</span></button>
+      <button class="dpad-zone dpad-down" data-dir="down"><span class="dpad-arrow">▼</span></button>
+      <button class="dpad-zone dpad-left" data-dir="left"><span class="dpad-arrow">◀</span></button>
+      <button class="dpad-zone dpad-right" data-dir="right"><span class="dpad-arrow">▶</span></button>
+    </div>
+    <div class="ctrl-group">
+      <button class="btn btn-red" id="btnSound">♪</button>
+      <span class="btn-label">Звук</span>
+    </div>
+  </div>
+  <div class="device-footer">ЕЛЕКТРОНИКА</div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 600, H = 360;
+canvas.width = W; canvas.height = H;
+
+const C = { bg:'#a8b860', dk:'#2a3010', md:'#5a6830', lt:'#8a9850', red:'#6a2020' };
+
+let state='start', score=0, misses=0, eggs=[], eggTimer=0, frameCount=0, missFlash=0, soundOn=true;
+let eggInterval = 120;
+let speedMul = 1;
+let wolfPos = {x:0, y:0};
+
+// Audio
+let audioCtx=null;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)()}
+function tone(f,d,t='square'){
+  if(!soundOn||!audioCtx)return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=t;o.frequency.value=f;g.gain.value=0.07;
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);
+}
+
+// Lanes
+const LANES=[
+  {pts:[{x:105,y:50},{x:82,y:82},{x:64,y:114},{x:78,y:145},{x:125,y:162}],cx:112,cy:30,side:0,level:1,flip:false},
+  {pts:[{x:W-105,y:50},{x:W-82,y:82},{x:W-64,y:114},{x:W-78,y:145},{x:W-125,y:162}],cx:W-112,cy:30,side:1,level:1,flip:true},
+  {pts:[{x:105,y:122},{x:82,y:156},{x:64,y:188},{x:78,y:220},{x:125,y:244}],cx:112,cy:102,side:0,level:0,flip:false},
+  {pts:[{x:W-105,y:122},{x:W-82,y:156},{x:W-64,y:188},{x:W-78,y:220},{x:W-125,y:244}],cx:W-112,cy:102,side:1,level:0,flip:true}
+];
+const WOLF_CATCH=[{x:0,y:1},{x:1,y:1},{x:0,y:0},{x:1,y:0}];
+
+function reset(){
+  score=0;misses=0;eggs=[];eggTimer=0;eggInterval=120;frameCount=0;speedMul=1;
+  wolfPos={x:0,y:0};
+  document.getElementById('scoreDisplay').textContent='0';
+}
+
+function spawnEgg(){eggs.push({lane:Math.floor(Math.random()*4),progress:0,caught:false,missed:false,splatT:0})}
+
+function moveWolf(d){
+  if(state!=='playing')return;
+  if(d==='left')wolfPos.x=0;if(d==='right')wolfPos.x=1;
+  if(d==='up')wolfPos.y=1;if(d==='down')wolfPos.y=0;
+}
+
+// ===== DRAW CHICKEN =====
+function drawChicken(x,y,flip){
+  ctx.save();
+  ctx.translate(x,y);
+  if(flip)ctx.scale(-1,1);
+
+  // Body
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.ellipse(0,4,17,13,0,0,Math.PI*2);ctx.fill();
+
+  // Belly highlight
+  ctx.fillStyle=C.lt;
+  ctx.beginPath();ctx.ellipse(2,8,11,7,0.1,0,Math.PI*2);ctx.fill();
+
+  // Wing arc
+  ctx.strokeStyle=C.md;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(-1,4,9,-0.6,1.3);ctx.stroke();
+
+  // Head
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.arc(13,-5,9,0,Math.PI*2);ctx.fill();
+
+  // Eye white
+  ctx.fillStyle=C.bg;
+  ctx.beginPath();ctx.arc(16,-7,3.5,0,Math.PI*2);ctx.fill();
+  // Pupil
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.arc(17,-7,1.8,0,Math.PI*2);ctx.fill();
+
+  // Comb (red, spiky)
+  ctx.fillStyle=C.red;
+  ctx.beginPath();
+  ctx.moveTo(7,-13);
+  ctx.bezierCurveTo(8,-22,12,-20,13,-14);
+  ctx.bezierCurveTo(14,-22,18,-20,18,-13);
+  ctx.quadraticCurveTo(13,-11,7,-13);
+  ctx.fill();
+
+  // Beak
+  ctx.fillStyle='#7a6a20';
+  ctx.beginPath();
+  ctx.moveTo(21,-5);ctx.lineTo(28,-3);ctx.lineTo(21,-1);ctx.closePath();ctx.fill();
+
+  // Wattle
+  ctx.fillStyle=C.red;
+  ctx.beginPath();ctx.ellipse(20,1,2.5,3.5,0,0,Math.PI*2);ctx.fill();
+
+  // Tail feathers
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();
+  ctx.moveTo(-15,-1);ctx.quadraticCurveTo(-27,-20,-20,-22);ctx.quadraticCurveTo(-14,-12,-15,-1);ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-15,3);ctx.quadraticCurveTo(-30,-6,-23,-10);ctx.quadraticCurveTo(-16,-2,-15,3);ctx.fill();
+
+  // Feet
+  ctx.strokeStyle='#7a6a20';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-3,15);ctx.lineTo(-5,22);ctx.moveTo(-5,22);ctx.lineTo(-9,24);ctx.moveTo(-5,22);ctx.lineTo(-2,25);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(5,15);ctx.lineTo(3,22);ctx.moveTo(3,22);ctx.lineTo(-1,24);ctx.moveTo(3,22);ctx.lineTo(6,25);ctx.stroke();
+
+  ctx.restore();
+}
+
+// ===== DRAW WOLF =====
+function drawWolf(px,py){
+  const bx = px===0 ? W*0.35 : W*0.65;
+  const by = py===1 ? H*0.44 : H*0.70;
+  const flip = px===1;
+
+  ctx.save();
+  ctx.translate(bx,by);
+  if(flip)ctx.scale(-1,1);
+
+  // --- Tail (bushy, behind body) ---
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();
+  ctx.moveTo(20,2);
+  ctx.bezierCurveTo(36,-6,44,-20,38,-28);
+  ctx.bezierCurveTo(34,-22,28,-12,20,2);
+  ctx.fill();
+  // Tail tip lighter
+  ctx.fillStyle=C.md;
+  ctx.beginPath();
+  ctx.moveTo(38,-28);
+  ctx.bezierCurveTo(40,-32,44,-30,42,-26);
+  ctx.bezierCurveTo(40,-24,36,-24,38,-28);
+  ctx.fill();
+
+  // --- Back leg ---
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();
+  ctx.moveTo(10,22);ctx.lineTo(14,50);ctx.lineTo(22,50);ctx.lineTo(18,22);ctx.closePath();ctx.fill();
+  // Paw
+  ctx.beginPath();ctx.ellipse(18,51,6,3,0,0,Math.PI*2);ctx.fill();
+
+  // --- Front leg ---
+  ctx.beginPath();
+  ctx.moveTo(-6,24);ctx.lineTo(-8,50);ctx.lineTo(0,50);ctx.lineTo(0,24);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.ellipse(-4,51,6,3,0,0,Math.PI*2);ctx.fill();
+
+  // --- Body ---
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.ellipse(4,12,26,18,-0.1,0,Math.PI*2);ctx.fill();
+
+  // Belly
+  ctx.fillStyle=C.md;
+  ctx.beginPath();ctx.ellipse(0,18,16,10,0,0,Math.PI*2);ctx.fill();
+
+  // --- Neck ---
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();
+  ctx.moveTo(-16,2);ctx.quadraticCurveTo(-22,-12,-20,-22);
+  ctx.lineTo(-12,-20);ctx.quadraticCurveTo(-14,-10,-10,2);ctx.closePath();ctx.fill();
+
+  // --- Head ---
+  ctx.beginPath();ctx.ellipse(-22,-28,15,12,-0.15,0,Math.PI*2);ctx.fill();
+
+  // --- Muzzle (long snout) ---
+  ctx.beginPath();ctx.ellipse(-40,-22,14,8,-0.1,0,Math.PI*2);ctx.fill();
+
+  // Nose
+  ctx.fillStyle='#1a1a1a';
+  ctx.beginPath();ctx.ellipse(-52,-24,4,3,0,0,Math.PI*2);ctx.fill();
+  // Nose highlight
+  ctx.fillStyle=C.md;
+  ctx.beginPath();ctx.ellipse(-51,-25,1.5,1,0,0,Math.PI*2);ctx.fill();
+
+  // Mouth
+  ctx.strokeStyle=C.dk;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(-52,-21);ctx.quadraticCurveTo(-42,-15,-30,-17);ctx.stroke();
+
+  // Teeth
+  ctx.fillStyle=C.bg;
+  const teethX=[-44,-40,-36];
+  teethX.forEach(tx=>{
+    ctx.beginPath();ctx.moveTo(tx,-18);ctx.lineTo(tx+2,-13);ctx.lineTo(tx+4,-18);ctx.fill();
+  });
+
+  // Tongue
+  ctx.fillStyle=C.red;
+  ctx.beginPath();ctx.ellipse(-38,-14,4,2.5,0,0,Math.PI*2);ctx.fill();
+
+  // Eye - larger, expressive
+  ctx.fillStyle=C.bg;
+  ctx.beginPath();ctx.ellipse(-24,-32,6,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.arc(-23,-32,3,0,Math.PI*2);ctx.fill();
+  // Eye glint
+  ctx.fillStyle=C.bg;
+  ctx.beginPath();ctx.arc(-24,-33,1,0,Math.PI*2);ctx.fill();
+
+  // Eyebrow - bushy, expressive
+  ctx.strokeStyle=C.dk;ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(-32,-38);ctx.lineTo(-18,-36);ctx.stroke();
+
+  // --- Ears ---
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.moveTo(-16,-36);ctx.lineTo(-12,-54);ctx.lineTo(-6,-36);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(-24,-38);ctx.lineTo(-22,-54);ctx.lineTo(-16,-37);ctx.closePath();ctx.fill();
+  // Inner ear
+  ctx.fillStyle=C.md;
+  ctx.beginPath();ctx.moveTo(-18,-37);ctx.lineTo(-15,-48);ctx.lineTo(-10,-37);ctx.closePath();ctx.fill();
+
+  // --- Fur tuft on chest ---
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();
+  ctx.moveTo(-12,-2);ctx.lineTo(-16,6);ctx.lineTo(-10,4);
+  ctx.lineTo(-14,10);ctx.lineTo(-8,8);ctx.lineTo(-12,14);ctx.lineTo(-6,10);
+  ctx.fill();
+
+  // --- Arms + Basket ---
+  const armY = py===1 ? -10 : 0;
+
+  // Upper arm
+  ctx.strokeStyle=C.dk;ctx.lineWidth=7;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-14,4);ctx.quadraticCurveTo(-34,armY-6,-46,armY);ctx.stroke();
+
+  // Forearm
+  ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(-46,armY);ctx.lineTo(-58,armY+8);ctx.stroke();
+
+  // Paw/hand
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.arc(-59,armY+10,5,0,Math.PI*2);ctx.fill();
+  // Claws
+  ctx.strokeStyle=C.dk;ctx.lineWidth=1.5;
+  [-62,-60,-57].forEach(cx=>{
+    ctx.beginPath();ctx.moveTo(cx,armY+14);ctx.lineTo(cx-1,armY+18);ctx.stroke();
+  });
+
+  // Basket
+  ctx.fillStyle=C.md;ctx.strokeStyle=C.dk;ctx.lineWidth=2.5;
+  ctx.beginPath();
+  ctx.moveTo(-72,armY+4);
+  ctx.quadraticCurveTo(-66,armY+24,-50,armY+18);
+  ctx.lineTo(-50,armY+6);
+  ctx.quadraticCurveTo(-60,armY+2,-72,armY+4);
+  ctx.fill();ctx.stroke();
+
+  // Basket weave
+  ctx.lineWidth=1;ctx.strokeStyle=C.dk;
+  ctx.beginPath();ctx.moveTo(-69,armY+10);ctx.lineTo(-52,armY+10);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-67,armY+15);ctx.lineTo(-52,armY+14);ctx.stroke();
+  // Handle
+  ctx.lineWidth=2;ctx.strokeStyle=C.dk;
+  ctx.beginPath();ctx.moveTo(-68,armY+4);ctx.quadraticCurveTo(-62,armY-6,-52,armY+4);ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawEgg(x,y){
+  ctx.fillStyle=C.dk;
+  ctx.beginPath();ctx.ellipse(x,y,6,8,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=C.lt;
+  ctx.beginPath();ctx.ellipse(x-1.5,y-2,2.5,3.5,-0.3,0,Math.PI*2);ctx.fill();
+}
+
+function drawRamp(i){
+  const pts=LANES[i].pts;
+  ctx.strokeStyle=C.md;ctx.lineWidth=2;ctx.setLineDash([5,5]);
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+  for(let j=1;j<pts.length;j++)ctx.lineTo(pts[j].x,pts[j].y);
+  ctx.stroke();ctx.setLineDash([]);
+}
+
+function drawShelves(){
+  ctx.strokeStyle=C.md;ctx.lineWidth=3;
+  // Left
+  ctx.beginPath();ctx.moveTo(35,44);ctx.lineTo(145,44);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(35,116);ctx.lineTo(145,116);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(40,30);ctx.lineTo(40,130);ctx.stroke();
+  // Right
+  ctx.beginPath();ctx.moveTo(W-35,44);ctx.lineTo(W-145,44);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W-35,116);ctx.lineTo(W-145,116);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W-40,30);ctx.lineTo(W-40,130);ctx.stroke();
+}
+
+function drawMisses(){
+  for(let i=0;i<3;i++){
+    ctx.fillStyle=i<misses?C.red:C.lt;
+    ctx.font='bold 14px "Press Start 2P"';ctx.textAlign='center';
+    ctx.fillText('✕',W/2-24+i*24,20);
+  }
+}
+
+function drawGrass(){
+  ctx.fillStyle=C.lt;
+  for(let x=0;x<W;x+=10){
+    const h=5+Math.sin(x*0.4)*3;
+    ctx.beginPath();ctx.moveTo(x,H);ctx.lineTo(x+2,H-h);ctx.lineTo(x+5,H);ctx.fill();
+  }
+  ctx.fillStyle=C.md;ctx.fillRect(0,H-2,W,2);
+}
+
+function drawSplat(x,y){
+  ctx.fillStyle=C.red;
+  ctx.beginPath();ctx.ellipse(x,y+8,11,4,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#7a6a20';
+  ctx.beginPath();ctx.ellipse(x,y+6,5,3,0,0,Math.PI*2);ctx.fill();
+}
+
+function draw(){
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  drawGrass();drawShelves();
+  for(let i=0;i<4;i++)drawRamp(i);
+  LANES.forEach(l=>drawChicken(l.cx,l.cy,l.flip));
+
+  for(const e of eggs){
+    if(e.caught||e.missed)continue;
+    const pts=LANES[e.lane].pts;
+    const si=Math.min(Math.floor(e.progress),pts.length-1);
+    const ni=Math.min(si+1,pts.length-1);
+    const t=e.progress-si;
+    drawEgg(pts[si].x+(pts[ni].x-pts[si].x)*t, pts[si].y+(pts[ni].y-pts[si].y)*t);
+  }
+
+  for(const e of eggs){
+    if(e.missed&&e.splatT>0){
+      const last=LANES[e.lane].pts[4];
+      drawSplat(last.x,last.y+10);
+    }
+  }
+
+  drawWolf(wolfPos.x,wolfPos.y);
+  drawMisses();
+
+  // Score on screen
+  ctx.fillStyle=C.dk;ctx.font='12px "Press Start 2P"';ctx.textAlign='center';
+  ctx.fillText(score.toString(),W/2,H-10);
+
+  if(missFlash>0){
+    ctx.fillStyle=`rgba(106,32,32,${missFlash*0.12})`;
+    ctx.fillRect(0,0,W,H);missFlash--;
+  }
+}
+
+function update(){
+  if(state!=='playing')return;
+  frameCount++;
+
+  eggTimer++;
+  if(eggTimer>=eggInterval){
+    spawnEgg();eggTimer=0;
+    if(eggInterval>38)eggInterval-=0.35;
+    if(frameCount>0&&frameCount%1000===0)speedMul+=0.03;
+  }
+
+  for(const e of eggs){
+    if(e.caught||e.missed){if(e.splatT>0)e.splatT--;continue;}
+    e.progress+=0.01*speedMul;
+
+    if(e.progress>=4){
+      const wc=WOLF_CATCH[e.lane];
+      if(wolfPos.x===wc.x&&wolfPos.y===wc.y){
+        e.caught=true;score++;
+        document.getElementById('scoreDisplay').textContent=score;
+        tone(880,0.07);setTimeout(()=>tone(1100,0.05),40);
+      } else {
+        e.missed=true;e.splatT=40;misses++;missFlash=10;
+        tone(200,0.25,'sawtooth');
+        if(misses>=3){
+          state='gameover';
+          document.getElementById('finalScore').textContent=score;
+          document.getElementById('gameOverScreen').classList.remove('hidden');
+          tone(440,0.2);setTimeout(()=>tone(330,0.2),180);setTimeout(()=>tone(220,0.35),380);
+        }
+      }
+    }
+  }
+  eggs=eggs.filter(e=>!(e.caught||(e.missed&&e.splatT<=0)));
+}
+
+function loop(){update();draw();requestAnimationFrame(loop);}
+
+function startGame(){
+  initAudio();
+  if(state==='start'||state==='gameover'){
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    reset();state='playing';
+  }
+}
+
+document.getElementById('btnStart').addEventListener('click',startGame);
+document.getElementById('btnSound').addEventListener('click',()=>{
+  soundOn=!soundOn;
+  document.getElementById('btnSound').textContent=soundOn?'♪':'✕';
+});
+
+document.querySelectorAll('.dpad-zone').forEach(btn=>{
+  const h=e=>{e.preventDefault();moveWolf(btn.dataset.dir)};
+  btn.addEventListener('mousedown',h);btn.addEventListener('touchstart',h);
+});
+
+document.addEventListener('keydown',e=>{
+  switch(e.key){
+    case'ArrowLeft':case'a':moveWolf('left');break;
+    case'ArrowRight':case'd':moveWolf('right');break;
+    case'ArrowUp':case'w':moveWolf('up');break;
+    case'ArrowDown':case's':moveWolf('down');break;
+    case'Enter':case' ':startGame();break;
+  }
+});
+
+loop();
+</script>
+</body>
+</html>
